@@ -4,11 +4,15 @@ On a 1 TiB Azure E128s_v6, reading `Pss_Anon` from `smaps_rollup` cost about **7
 
 ![Median CPU per sample. At 512 GiB, smaps_rollup took 3,836 ms and the suppressed dump took 130 ms.](results/azure.svg)
 
-A second backend reads the target’s rollup. The target signals itself to dump memory contexts, samples `MemoryContextMemAllocated()` and discards output in `emit_log_hook`.
+## What makes each case pathological?
 
-**The 130 ms dump is a deliberately pathological case.** The target frees one million 64-byte chunks in random order in a single 72 MiB `AllocSet`. Each dump makes `AllocSetStats()` walk that same free list, even as the target touches more shared buffers. That fixed workload explains the nearly flat line.
+Both tests sample the same backend. We increased the number of populated page-table entries while keeping the allocator’s free list fixed.
 
-Resetting the whole context would clear the free list. An earlier local test without synthetic fragmentation measured **24 µs per suppressed dump** (128 messages). That figure came from different hardware and is included only for context.
+**Linux page-table walk.** Even when a reader only wants `Pss_Anon`, Linux walks the target’s shared mappings to compute `smaps_rollup`. We disabled huge pages and read one byte from every 4 KiB page in progressively larger slices of `shared_buffers`. At 512 GiB that populated 134 million page entries. The [Azure run](results/azure-e128s-v6.csv) recorded over 1 GiB of page tables alone (`VmPTE`). At each step the harness checked that resident shared memory (`RssShmem`) grew as expected and that `VmSwap` was zero.
+
+**PostgreSQL free-list walk.** We allocated one million 64-byte chunks in one 72 MiB `AllocSet`, shuffled the pointers with a fixed seed and freed each chunk individually. Leaving the context intact forces `AllocSetStats()` to follow a long chain of scattered pointers on every dump. That fixed cost explains the nearly flat 130 ms line.
+
+The target signals itself to dump memory contexts. Its `emit_log_hook` samples `MemoryContextMemAllocated()` and suppresses output. The harness verifies each dump completed and no dump messages reached the log. An earlier local test without synthetic fragmentation measured **24 µs per dump** on different hardware.
 
 ## Reproduce
 
