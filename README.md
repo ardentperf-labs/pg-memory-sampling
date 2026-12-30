@@ -1,10 +1,14 @@
 # PostgreSQL memory sampling
 
-On a 1 TiB Azure E128s_v6, reading `Pss_Anon` from `smaps_rollup` cost about **7.5 ms per GiB** of shared buffers touched. It overtook the suppressed memory dump between 16 and 32 GiB.
+On a 1 TiB Azure E128s_v6, reading `Pss_Anon` from `smaps_rollup` cost about **7.5 ms per GiB** of shared buffers touched. In this stress test, it overtook the suppressed memory dump between 16 and 32 GiB.
 
 ![Median CPU per sample. At 512 GiB, smaps_rollup took 3,836 ms and the suppressed dump took 130 ms.](results/azure.svg)
 
-A second backend reads the target’s rollup. The target signals itself to dump memory contexts, samples `MemoryContextMemAllocated()` and discards output in `emit_log_hook`. Its AllocSet contains one million randomly freed 64-byte chunks. This is a stress test.
+A second backend reads the target’s rollup. The target signals itself to dump memory contexts, samples `MemoryContextMemAllocated()` and discards output in `emit_log_hook`.
+
+**The 130 ms dump is a deliberately pathological case.** The target frees one million 64-byte chunks in random order in a single 72 MiB `AllocSet`. Each dump makes `AllocSetStats()` walk that same free list, even as the target touches more shared buffers. That fixed workload explains the nearly flat line.
+
+Resetting the whole context would clear the free list. An earlier local test without synthetic fragmentation measured **24 µs per suppressed dump** (128 messages). That figure came from different hardware and is included only for context.
 
 ## Reproduce
 
