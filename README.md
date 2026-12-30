@@ -1,12 +1,18 @@
 # PostgreSQL memory sampling
 
-Compare CPU time for reading `Pss_Anon` from another backend's `smaps_rollup` and a self-signaled PostgreSQL memory dump suppressed by `emit_log_hook`. The target touches 4 KiB pages across shared buffers and holds one million randomly freed 64-byte chunks.
+On a 1 TiB Azure E128s_v6, reading `Pss_Anon` from `smaps_rollup` cost about **7.5 ms per GiB** of shared buffers touched. It overtook the suppressed memory dump between 16 and 32 GiB.
 
-On a disposable Linux host with PostgreSQL 18 server and development files, GCC and Python 3, run as a non-root user with enough spare RAM.
+![Median CPU per sample. At 512 GiB, smaps_rollup took 3,836 ms and the suppressed dump took 130 ms.](results/azure.svg)
+
+A second backend reads the target’s rollup. The target signals itself to dump memory contexts, samples `MemoryContextMemAllocated()` and discards output in `emit_log_hook`. Its AllocSet contains one million randomly freed 64-byte chunks. This is a stress test.
+
+## Reproduce
+
+Use a disposable Linux host with PostgreSQL 18 server and headers, GCC, Python 3 and sufficient free RAM. Run as a non-root user.
 
 ```sh
-POOL_GIB=8 bash run.sh
-python3 summarize.py results/local.csv
+POOL_GIB=8 ROUNDS=3 bash run.sh
+python3 summarize.py results/azure-e128s-v6.csv
 ```
 
-The script creates a temporary cluster and writes `measurements.csv`. Use a power of two for the pool size. Medians exclude the first pair. Local pilot results above 4 GiB reuse physical pages via `MAX_GIB=128`. The peers run adds three backends touching the same pool.
+Both [Azure runs](results/) used [the same code](https://github.com/ardentperf-labs/pg-memory-sampling/tree/f4bc5d4fd20da2ef2302ea810c4ac56a940393e4), PostgreSQL 18.7, Linux 7.0.0-1024-azure and 4 KiB pages. Set `POOL_GIB=512` for the charted run. Medians exclude one warmup. Only the local pilot reused physical pages above 4 GiB.
