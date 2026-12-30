@@ -1,0 +1,56 @@
+--- a/src/pgsentinel.c
++++ b/src/pgsentinel.c
+@@ -1304,7 +1304,7 @@
+  * unchanged.
+  */
+ static TimestampTz
+-ash_collect_sample(bool track_idle, bool *gotactives)
++ash_collect_sample(bool track_idle, bool *gotactives, bool sample_memory)
+ {
+ 	TimestampTz		ash_time;
+ 	ExprContext	   *econtext = NULL;
+@@ -1650,6 +1650,8 @@
+ 						  nested_queryid,
+ 						  gpi_query,
+ 						  cmdtype);
++		if (sample_memory)
++			request_memory_sample(row->pid);
+ 	}
+ 
+ 	ExecDropSingleTupleTableSlot(slot);
+@@ -1760,13 +1762,13 @@
+ 		if (PgSentinelHasBeenLoaded())
+ 		{
+ 			/*
+-			 * Only the pg_stat_statements history queries need our schema:
++			 * Memory tracking also needs the installed ASH API version:
+ 			 * the sampler calls functions instead of naming our objects.
+-			 * Without pgssh, ash_schema just records that the extension
++			 * Without pgssh or memory sampling, ash_schema just records that the extension
+ 			 * exists, which PgSentinelHasBeenLoaded() has checked, and we
+ 			 * skip SPI_connect() altogether.
+ 			 */
+-			if (pgssh_enable)
++			if (pgssh_enable || ash_track_memory)
+ 			{
+ 				SPI_connect();
+ 				ash_schema = quoted_extension_schema(EXTENSION_NAME,
+@@ -1774,7 +1776,7 @@
+ 				/* Look it up now, so pgssh collection is skipped without it */
+ 				pgss_schema = quoted_extension_schema("pg_stat_statements",
+ 													  pgsentinel_loop_context);
+-				if (ash_schema != NULL && pgss_schema != NULL)
++				if (ash_schema != NULL && (pgss_schema != NULL || ash_track_memory))
+ 					api_version = installed_pgash_api_version(ash_schema);
+ 				SPI_finish();
+ 			}
+@@ -1796,7 +1798,8 @@
+ 		 */
+ 		pgstat_report_activity(STATE_RUNNING,
+ 							   "pgsentinel: collecting ASH sample");
+-		ash_time = ash_collect_sample(ash_track_idle_trans, &gotactives);
++		ash_time = ash_collect_sample(ash_track_idle_trans, &gotactives,
++				ash_track_memory && api_version >= PGASH_V1_6);
+ 		PopActiveSnapshot();
+ 		CommitTransactionCommand();
+ 		pgstat_report_activity(STATE_IDLE, NULL);

@@ -1,0 +1,6 @@
+Azure E128s_v6 · 128 vCPUs · 1 TiB RAM
+PostgreSQL 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1)
+128
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+MemTotal:       1056790116 kB
+7.0.0-1024-azure

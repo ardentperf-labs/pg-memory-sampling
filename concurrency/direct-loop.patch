@@ -1,0 +1,19 @@
+--- a/src/pgsentinel.c
++++ b/src/pgsentinel.c
+@@ -1650,10 +1659,14 @@
+ 						  nested_queryid,
+ 						  gpi_query,
+ 						  cmdtype);
+-		if (sample_memory)
+-			request_memory_sample(row->pid);
+ 	}
+ 
++	/* Finish storing the ASH snapshot before pacing memory requests. */
++	if (sample_memory)
++		for (r = 0; r < nrows && !got_sigterm; r++)
++			if (rows[r].wanted)
++				request_memory_sample(rows[r].pid);
++
+ 	ExecDropSingleTupleTableSlot(slot);
+ 	tuplestore_end(tupstore);
+ 	FreeExprContext(econtext, true);

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 282" width="720" role="img" aria-labelledby="herd-title">
+  <title id="herd-title">Four processes can occupy all four CPUs at once. Waking two at a time leaves room for a query.</title>
+  <defs>
+    <g id="herd-chip">
+      <path d="M-19-36v72M0-36v72M19-36v72M-38-17h76M-38 0h76M-38 17h76" stroke="#889bb0" stroke-width="5"/>
+      <rect x="-32" y="-30" width="64" height="60" rx="7" fill="#243950"/>
+      <text y="-9" font-size="14" fill="white">CPU</text>
+    </g>
+    <g id="herd-process">
+      <use xlink:href="#herd-chip"/>
+      <circle cy="10" r="12" fill="#78caff"/>
+    </g>
+    <rect id="herd-query" x="-12" y="-12" width="24" height="24" rx="3" fill="#ff963f"/>
+  </defs>
+  <rect width="720" height="282" rx="12" fill="#f5f8fc"/>
+  <path d="M20 52H700M20 166H700" stroke="#cbd7e3"/>
+  <g font-family="Arial,sans-serif" fill="#20354a" font-size="17">
+    <circle cx="111" cy="26" r="10" fill="#78caff" stroke="#2874ad"/>
+    <text x="130" y="32">Process reporting memory</text>
+    <use xlink:href="#herd-query" x="412" y="26"/>
+    <text x="434" y="32">Unrelated query</text>
+    <g font-weight="bold" font-size="20">
+      <text x="20" y="103">All at once</text>
+      <text x="20" y="217">Paced</text>
+    </g>
+    <text x="20" y="128">4 wake up</text>
+    <text x="20" y="242">2 wake up</text>
+    <g text-anchor="middle">
+      <use xlink:href="#herd-process" x="192" y="109"/>
+      <use xlink:href="#herd-process" x="286" y="109"/>
+      <use xlink:href="#herd-process" x="380" y="109"/>
+      <use xlink:href="#herd-process" x="474" y="109"/>
+      <use xlink:href="#herd-query" x="613" y="95"/>
+      <text x="613" y="136" font-weight="bold">Query waits</text>
+      <use xlink:href="#herd-process" x="192" y="223"/>
+      <use xlink:href="#herd-process" x="286" y="223"/>
+      <use xlink:href="#herd-chip" x="380" y="223"/>
+      <use xlink:href="#herd-query" x="380" y="233"/>
+      <use xlink:href="#herd-chip" x="474" y="223"/>
+      <text x="474" y="239" fill="white" font-size="15">Free</text>
+      <text x="613" y="218" font-weight="bold">Query runs</text>
+      <text x="613" y="242" font-size="16">2 still asleep</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,91 @@
+diff --git a/src/pgsentinel.c b/src/pgsentinel.c
+index a92334a..9df732c 100644
+--- a/src/pgsentinel.c
++++ b/src/pgsentinel.c
+@@ -17,6 +17,7 @@
+ #include "access/xact.h"
+ #include "lib/stringinfo.h"
+ #include "pgstat.h"
++#include "portability/instr_time.h"
+ #include "executor/spi.h"
+ #include "postmaster/bgworker.h"
+ #include "storage/ipc.h"
+@@ -894,14 +895,22 @@ static void
+ request_memory_sample(int pid)
+ {
+ 	PGPROC *proc = BackendPidGetProc(pid);
++	int rc;
+ 
+ 	if (!proc)
+ 		return;
+ #if PG_VERSION_NUM >= 170000
+-	SendProcSignal(pid, PROCSIG_LOG_MEMORY_CONTEXT, GetNumberFromPGProc(proc));
++	rc = SendProcSignal(pid, PROCSIG_LOG_MEMORY_CONTEXT, GetNumberFromPGProc(proc));
+ #else
+-	SendProcSignal(pid, PROCSIG_LOG_MEMORY_CONTEXT, proc->backendId);
++	rc = SendProcSignal(pid, PROCSIG_LOG_MEMORY_CONTEXT, proc->backendId);
+ #endif
++	/*
++	 * A memory request consumes roughly 100 us of backend CPU in testing.
++	 * Stagger requests to avoid brief CPU saturation from waking many
++	 * backends at once, particularly during heavyweight lock contention.
++	 */
++	if (rc == 0)
++		pg_usleep(100L);
+ }
+ 
+ /* The worker advances the head before filling it. Skip just that slot. */
+@@ -1163,6 +1172,7 @@ pgsentinel_main(Datum main_arg)
+ 	MemoryContext pgsentinel_loop_context;
+ 	MemoryContext saved_context;
+ 	bool collect_pgssh_on_idle = false;
++	instr_time sample_start;
+ 
+ 	ereport(LOG, (errmsg("starting bgworker pgsentinel")));
+ 
+@@ -1200,9 +1210,12 @@ pgsentinel_main(Datum main_arg)
+ 
+ 	saved_context = MemoryContextSwitchTo(pgsentinel_loop_context);
+ 
++	INSTR_TIME_SET_CURRENT(sample_start);
+ 	while (!got_sigterm)
+ 	{
+ 		int rc, ret;
++		instr_time elapsed;
++		long timeout;
+ 		uint64 i;
+ 		bool gotactives;
+ 		bool collect_pgssh;
+@@ -1215,14 +1228,18 @@ pgsentinel_main(Datum main_arg)
+ 		gotactives=false; 
+ 
+ letswait:
+-		/* Wait necessary amount of time */
++		/* Count collection and signal delivery toward the sampling period. */
++		INSTR_TIME_SET_CURRENT(elapsed);
++		INSTR_TIME_SUBTRACT(elapsed, sample_start);
++		timeout = Max(0L, ash_sampling_period * 1000L -
++					  (long) INSTR_TIME_GET_MILLISEC(elapsed));
+ #if PG_VERSION_NUM >= 100000
+ 		rc = WaitLatch(MyLatch, WL_LATCH_SET | WL_TIMEOUT | WL_POSTMASTER_DEATH,
+-								ash_sampling_period * 1000L,PG_WAIT_EXTENSION);
++								timeout, PG_WAIT_EXTENSION);
+ 		ResetLatch(MyLatch);
+ #else
+ 		rc = WaitLatch(&MyProc->procLatch, WL_LATCH_SET | WL_TIMEOUT |
+-							WL_POSTMASTER_DEATH, ash_sampling_period * 1000L);
++							WL_POSTMASTER_DEATH, timeout);
+ 		ResetLatch(&MyProc->procLatch);
+ #endif
+ 
+@@ -1249,6 +1266,10 @@ letswait:
+ 			proc_exit(0);
+ 		}
+ 
++		if (!(rc & WL_TIMEOUT))
++			goto letswait;
++
++		INSTR_TIME_SET_CURRENT(sample_start);
+ 		SetCurrentStatementStartTimestamp();
+ 		StartTransactionCommand();
+ 		PushActiveSnapshot(GetTransactionSnapshot());

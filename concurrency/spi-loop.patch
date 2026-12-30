@@ -1,0 +1,29 @@
+diff --git a/src/pgsentinel.c b/src/pgsentinel.c
+index a92334a..9df732c 100644
+--- a/src/pgsentinel.c
++++ b/src/pgsentinel.c
+@@ -1551,11 +1572,21 @@ letswait:
+ 									queryidvalue, nested_queryidvalue,
+ 									gpi_queryvalue ? gpi_queryvalue : "\0",
+ 									cmdtypevalue ? cmdtypevalue : "\0");
++			}
+ #if PG_VERSION_NUM >= 140000
+-				if (ash_track_memory && api_version >= PGASH_V1_6)
+-					request_memory_sample(pidvalue);
+-#endif
++			/* Finish storing the ASH snapshot before pacing memory requests. */
++			if (ash_track_memory && api_version >= PGASH_V1_6)
++			{
++				for (i = 0; i < SPI_processed && !got_sigterm; i++)
++				{
++					bool isnull;
++					int pid = DatumGetInt32(SPI_getbinval(
++						SPI_tuptable->vals[i], SPI_tuptable->tupdesc, 3, &isnull));
++
++					request_memory_sample(pid);
++				}
+ 			}
++#endif
+ 		}
+ 		SPI_finish();
+ 		PopActiveSnapshot();
