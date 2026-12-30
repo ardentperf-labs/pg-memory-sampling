@@ -47,5 +47,5 @@ for col, name, color, left in [('rollup_cpu_ns', 'smaps_rollup', '#0864b0', 500)
     svg.append(f'<polyline points="{" ".join(points)}" fill="none" stroke="{color}" stroke-width="3"/>')
     text(820, y + 6, f'{ms:,.0f} ms', f'fill="{color}" font-weight="bold"')
 
-with open('results/azure.svg', 'w') as out:
+with open('results/azure-e128s-v6.svg', 'w') as out:
     print(*svg, '</svg>', sep='\n', file=out)

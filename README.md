@@ -2,7 +2,7 @@
 
 On a 1 TiB Azure E128s_v6, reading `Pss_Anon` from `smaps_rollup` cost about **7.5 ms per GiB** of shared buffers touched. In this stress test, it overtook the suppressed memory dump between 16 and 32 GiB.
 
-![Median CPU time per sample on an Intel Xeon Platinum 8573C VM with 128 vCPUs and 1 TiB RAM. At 512 GiB, smaps_rollup took 3,836 ms and the suppressed dump took 130 ms.](results/azure.svg)
+![Median CPU time per sample on an Intel Xeon Platinum 8573C VM with 128 vCPUs and 1 TiB RAM. At 512 GiB, smaps_rollup took 3,836 ms and the suppressed dump took 130 ms.](results/azure-e128s-v6.svg)
 
 ## What makes each case pathological?
 
