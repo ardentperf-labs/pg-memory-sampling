@@ -11,9 +11,9 @@ with open('results/azure-e128s-v6.csv') as f:
         if int(row['round']) and 0 < gb <= int(row['pool_GiB']):
             rows[gb].append(row)
 
-svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 455" '
+svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 490" '
        'font-family="Arial, sans-serif" font-size="17" fill="#233850">',
-       '<rect width="940" height="455" rx="10" fill="white"/>']
+       '<rect width="940" height="490" rx="10" fill="white"/>']
 
 
 def text(x, y, label, attributes=''):
@@ -21,18 +21,19 @@ def text(x, y, label, attributes=''):
 
 
 def height(ms):
-    return round(370 - 73 * log10(ms), 1)
+    return round(405 - 73 * log10(ms), 1)
 
 
 text(26, 36, 'CPU time per sample', 'font-weight="bold" font-size="23"')
-text(26, 61, 'Median of three runs · PostgreSQL 18 · Azure E128s_v6', 'fill="#516374"')
+text(26, 63, 'Azure E128s_v6 · Intel Xeon Platinum 8573C · 128 vCPUs · 1 TiB RAM')
+text(26, 87, 'PostgreSQL 18.7 · Pinned to one vCPU · Median of three samples', 'fill="#516374"')
 for value in (1, 10, 100, 1000, 10000):
     y = height(value)
     svg.append(f'<path d="M110 {y}H805" stroke="#dce3eb"/>')
     text(95, y + 6, f'{value:,} ms', 'text-anchor="end"')
 for gb in sorted(rows):
-    text(110 + 77 * log2(gb), 399, gb, 'text-anchor="middle"')
-text(458, 435, 'Shared buffers touched (GiB) · Both axes logarithmic', 'text-anchor="middle"')
+    text(110 + 77 * log2(gb), 434, gb, 'text-anchor="middle"')
+text(458, 470, 'Shared buffers touched (GiB) · Both axes logarithmic', 'text-anchor="middle"')
 
 for col, name, color, left in [('rollup_cpu_ns', 'smaps_rollup', '#0864b0', 500),
                                ('log_cpu_ns', 'Suppressed dump', '#b64a10', 692)]:
